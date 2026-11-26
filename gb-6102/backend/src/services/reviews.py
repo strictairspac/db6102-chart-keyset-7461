@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from src.constants.job_state import JobState
 from src.models.reviews import reviews
+from src.services.read_state import KIND_SIGNATURE, record_change
 from . import audit, runs
 
 
@@ -22,5 +23,7 @@ def sign(db, run_id, data, actor):
         db.execute(insert(reviews).values(run_id=run_id, note=data.note, actor=actor, created_at=int(time())))
     except IntegrityError as exc:
         raise HTTPException(409, "该批次已经签核") from exc
+    # 签字与复核行同事务登记版本，保证“证据+签字同一时点”的版本坐标完整。
+    record_change(db, run_id, KIND_SIGNATURE)
     audit.record(db, "review", actor, "run", run_id)
     return get(db, run_id)

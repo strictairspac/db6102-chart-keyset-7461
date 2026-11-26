@@ -1,5 +1,14 @@
 import { clearSession, session } from "../stores/session.js";
 
+export class ApiError extends Error {
+  constructor(message, status, payload) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.payload = payload || {};
+  }
+}
+
 export async function request(path, {method = "GET", data, raw = false, signal} = {}) {
   const headers = new Headers();
   const current = session();
@@ -15,5 +24,5 @@ export async function request(path, {method = "GET", data, raw = false, signal} 
   const detail = Array.isArray(error.detail)
     ? error.detail.map(entry => entry.msg).join("；")
     : error.detail;
-  throw new Error(detail || `请求失败（${response.status}）`);
+  throw new ApiError(detail || `请求失败（${response.status}）`, response.status, error);
 }

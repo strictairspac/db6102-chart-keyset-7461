@@ -9,6 +9,7 @@ from src.domain import scenario
 from src.models.cases import cases
 from src.models.runs import runs
 from src.services.audit import record
+from src.services.read_state import KIND_COMPLETION, record_change
 from src.utils.serial import content_digest
 
 logger = logging.getLogger(__name__)
@@ -57,4 +58,6 @@ def fail(job_failure):
 
 def finish(db, run_id, output):
     db.execute(update(runs).where(runs.c.id == run_id).values(**output, finished_at=int(time())))
+    # 证据/完工状态与批次更新在同一事务进入版本日志，供备库位置与单调读比对。
+    record_change(db, run_id, KIND_COMPLETION)
     record(db, str(output["status"]), "worker", "run", run_id)

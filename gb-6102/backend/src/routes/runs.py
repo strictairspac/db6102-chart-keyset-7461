@@ -4,9 +4,9 @@ from src.config.resources import engine
 from src.constants.job_state import JobState
 from src.controllers.access import identity, reviewer
 from src.controllers.workbench import new_review
-from src.schemas.reviews import ReviewEntry, ReviewInput
+from src.schemas.reviews import ReviewEntry, ReviewInput, RoutedReviewEntry
 from src.schemas.runs import RunEntry
-from src.services import reviews, runs
+from src.services import acceptance, reviews, runs
 from src.utils.serial import canonical_json
 
 router = APIRouter(prefix="/runs", tags=["Execution"])
@@ -24,11 +24,10 @@ def run_detail(run_id: int):
         return runs.get(db, run_id)
 
 
-@router.get("/{run_id}/review", response_model=ReviewEntry | None, dependencies=[Depends(identity)])
-def review_detail(run_id: int):
-    with engine.connect() as db:
-        runs.get(db, run_id)
-        return reviews.get(db, run_id)
+@router.get("/{run_id}/review", response_model=RoutedReviewEntry | None)
+def review_detail(run_id: int, response: Response, user=Depends(identity)):
+    # 证据存在性（404）、同一快照、单调读与主备路由都在 acceptance 内完成。
+    return acceptance.read_review(run_id, user, response)
 
 
 @router.post("/{run_id}/review", response_model=ReviewEntry, status_code=201)
